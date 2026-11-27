@@ -1,0 +1,33 @@
+name: Marketplace bridge checks
+on:
+  push:
+    branches:
+      - feature/uk-marketplace-search
+      - feature/read-only-chatgpt-mcp
+    paths:
+      - 'deploy/te-readonly-mcp/**'
+      - '.github/workflows/marketplace-bridge.yml'
+  pull_request:
+    paths:
+      - 'deploy/te-readonly-mcp/**'
+      - '.github/workflows/marketplace-bridge.yml'
+permissions:
+  contents: read
+jobs:
+  marketplace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile and test
+        run: |
+          python -m py_compile deploy/te-readonly-mcp/server.py deploy/te-readonly-mcp/marketplace.py
+          python -m unittest discover -s deploy/te-readonly-mcp -p 'test_marketplace.py' -v
+      - name: Verify MCP registration
+        run: |
+          python -m pip install 'mcp>=1.8,<2'
+          cd deploy/te-readonly-mcp
+          python -c 'import asyncio,server; names={t.name for t in asyncio.run(server.mcp.list_tools())}; expected={"search_web","read_webpage","search_youtube","youtube_video","search_github","list_channels","search_marketplaces","get_marketplace_product","check_marketplace_shipping","compare_marketplace_prices"}; assert names==expected,names; print("MCP registration OK",len(names))'

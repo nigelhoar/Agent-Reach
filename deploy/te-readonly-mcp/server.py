@@ -11,6 +11,7 @@ import subprocess
 from urllib.parse import urlsplit
 
 from mcp.server.fastmcp import FastMCP
+import marketplace as marketplace_adapter
 
 CLI = os.environ.get("AGENT_REACH_CLI", "/opt/agent-reach/venv/bin/agent-reach")
 mcp = FastMCP("Taylor Emmet Agent Reach (public read-only)")
@@ -114,8 +115,37 @@ def list_channels() -> dict:
     result = _run("channels")
     return {"ok": result.get("ok"), "allowed_tools": [
         "search_web", "read_webpage", "search_youtube",
-        "youtube_video", "search_github", "list_channels"
+        "youtube_video", "search_github", "list_channels",
+        "search_marketplaces", "get_marketplace_product",
+        "check_marketplace_shipping", "compare_marketplace_prices"
     ], "note": "Authenticated channels and management commands are deliberately disabled."}
+
+
+
+@mcp.tool()
+def search_marketplaces(query: str, marketplace: str = "both", limit: int = 8,
+                        require_uk_dispatch: bool = False) -> dict:
+    """Search public UK-targeted AliExpress and Temu listings. Dispatch must be explicitly verified; listing prices may be from-prices."""
+    return marketplace_adapter.search(query, marketplace, limit, require_uk_dispatch)
+
+
+@mcp.tool()
+def get_marketplace_product(marketplace: str, product_id: str) -> dict:
+    """Inspect public product data by numeric ID. Unknown variants, stock and shipping are not inferred."""
+    return marketplace_adapter.detail(marketplace, product_id)
+
+
+@mcp.tool()
+def check_marketplace_shipping(marketplace: str, product_id: str) -> dict:
+    """Check explicit dispatch evidence for a public product; unknown is not UK stock."""
+    return marketplace_adapter.shipping_check(marketplace, product_id)
+
+
+@mcp.tool()
+def compare_marketplace_prices(query: str, marketplace: str = "both", limit: int = 8,
+                               require_uk_dispatch: bool = False) -> dict:
+    """Compare indicative GBP listing prices only. Never present from-prices as delivered prices."""
+    return marketplace_adapter.compare(query, marketplace, limit, require_uk_dispatch)
 
 
 if __name__ == "__main__":
